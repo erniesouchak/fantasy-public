@@ -65,6 +65,11 @@ Każda zmiana formatu = podbicie `version` i aktualizacja wszystkich trzech czę
 | `duets[].round_net` | suma `round_net` obu drużyn |
 | `duets[].total` | suma `total` obu drużyn |
 | `duets[].total_live` | *opcjonalne* – suma `total_live` obu drużyn |
+| `prev_season` | *opcjonalne* – obecne tylko, gdy serwer domowy ma ustawiony `PREV_SEASON_FILE` (np. wiosna z doliczoną jesienią): `{ "label": "Jesień", "league_id": 641 }` – etykieta kolumny i ID ligi poprzedniej rundy. Brak pola = brak klasyfikacji łącznej |
+| `teams[].prev_total` | *opcjonalne* (tylko z `prev_season`) – suma punktów drużyny w poprzedniej rundzie; drużyna, która wtedy nie grała = 0 |
+| `teams[].season_total` | *opcjonalne* (tylko z `prev_season`) – `prev_total + total_live` (klasyfikacja łączna) |
+| `duets[].prev_total` | *opcjonalne* – suma `prev_total` obu drużyn albo (gdy w pliku duetów jest `prev_group_name`) wynik tamtego duetu z poprzedniej rundy |
+| `duets[].season_total` | *opcjonalne* – `prev_total` + suma `total_live` obu drużyn |
 | `duets[].complete` | `false`, jeśli którejś drużyny z pary nie ma w danych (wtedy sumy liczone z tego, co jest) |
 
 Nazwy drużyn w `duets[]` bierzemy z `teams[]` (aktualne, z polskimi znakami), a nie z pliku `duety_cmf.json`
@@ -73,6 +78,15 @@ Nazwy drużyn w `duets[]` bierzemy z `teams[]` (aktualne, z polskimi znakami), a
 
 Pola opcjonalne i nieznane: czytelnik ignoruje pola, których nie zna, i nie zakłada, że pole opcjonalne
 jest obecne. Dodanie pola opcjonalnego nie wymaga podbicia `version`; zmiana znaczenia lub usunięcie pola – wymaga.
+
+## Poprzednia runda (klasyfikacja łączna)
+
+Serwer domowy po każdym odczycie zapisuje lokalnie `archiwum/liga-<ID>/kolejka-<NN>.json`
+(`league`, `round`, `updated`, `teams[]: slug, name, total, total_live`, `duets[]: managers, group_name,
+team1_slug, team2_slug, total, total_live`). Ten plik nie wychodzi na zewnątrz. Plik ostatniej kolejki
+rundy (np. skopiowany jako `archiwum/jesien-2026.json`) wskazuje się w nowej rundzie w `PREV_SEASON_FILE`.
+Drużyny łączone po `slug`; gdy slug się zmienił – `PREV_MAP_FILE` z obiektem `{"nowy-slug": "stary-slug"}`.
+`prev_total` bierze `total` z archiwum.
 
 ## Kiedy serwer domowy wysyła dane
 

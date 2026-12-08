@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const src = html.slice(html.indexOf("/* pure:start"), html.indexOf("/* pure:end */"));
-const { freshness, rankRows, fmtPoints, withLiveTotals } =
-  new Function(src + "; return { freshness, rankRows, fmtPoints, withLiveTotals };")();
+const { freshness, rankRows, fmtPoints, withLiveTotals, prevLabel } =
+  new Function(src + "; return { freshness, rankRows, fmtPoints, withLiveTotals, prevLabel };")();
 
 const now = Date.parse("2026-11-08T17:00:00+01:00");
 const ago = (m) => new Date(now - m * 60000).toISOString();
@@ -68,6 +68,20 @@ assert.equal(fmtPoints(null), "–");
   assert.deepEqual(w.duets.map((t) => t.total), [1681, 1500]);
   assert.equal(w.round, 15);
   assert.equal(d.teams[0].total, 728); // bez mutacji wejścia
+}
+
+// klasyfikacja łączna: tylko z prev_season; ex aequo po season_total, remis rozstrzyga total
+assert.equal(prevLabel({}), null);
+assert.equal(prevLabel(null), null);
+assert.equal(prevLabel({ prev_season: { label: "Jesień", league_id: 641 } }), "Jesień");
+assert.equal(prevLabel({ prev_season: {} }), "Poprzednia runda");
+{
+  const s = [
+    { id: "a", prev_total: 800, total: 100, season_total: 900 },
+    { id: "b", prev_total: 0, total: 950, season_total: 950 },
+    { id: "c", prev_total: 850, total: 50, season_total: 900 },
+  ];
+  assert.deepEqual(rankRows(s, "season_total", "total", "desc").map((x) => x.row.id + x.rank), ["b1", "a2", "c2"]);
 }
 
 console.log("OK – wszystkie testy przeszły");

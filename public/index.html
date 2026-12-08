@@ -78,7 +78,7 @@ header h1 { font-size: 1.35rem; margin: 0 0 4px; line-height: 1.25; }
 .tabs button:focus-visible, th button:focus-visible, tr.duet:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .message { padding: 28px 12px; text-align: center; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .grid { display: grid; gap: 16px; }
-@media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } .grid > .wide { grid-column: 1 / -1; } }
 h2 { font-size: 1rem; margin: 0 0 6px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -87,8 +87,9 @@ th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color:
 td { border-bottom: 1px solid var(--border); }
 tbody tr:last-child td { border-bottom: 0; }
 .c-rank { width: 2.4em; text-align: right; color: var(--muted); padding-right: 8px; }
-.c-num { width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.c-num { width: 6rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .c-num.main { font-weight: 700; }
+.c-num.c-season { width: 6.4rem; }
 .c-name { overflow-wrap: anywhere; }
 td.c-rank { font-variant-numeric: tabular-nums; font-weight: 600; }
 tr.p1 td.c-rank { color: var(--gold); }
@@ -128,10 +129,14 @@ tr.detail td { background: var(--row-hover); padding: 6px 10px 10px 2.9em; }
 .sk.m { width: 60%; }
 .sk.n { width: 2.4em; margin-left: auto; }
 footer { margin-top: 24px; text-align: center; font-size: .8rem; color: var(--muted); }
+@media (max-width: 600px) {
+  .c-num { width: 4.6rem; }
+  .c-num.c-season { width: 4.9rem; }
+  th.c-num { white-space: normal; }
+}
 @media (max-width: 400px) {
   .wrap { padding: 12px 8px 20px; }
   th, td { padding: 7px 4px; }
-  .c-num { width: 4.4em; }
   .c-rank { width: 2em; padding-right: 6px; }
   tr.detail td { padding-left: 1.5em; }
 }
@@ -159,12 +164,14 @@ footer { margin-top: 24px; text-align: center; font-size: .8rem; color: var(--mu
       <div class="grid">
         <div><h2>Drużyny – kolejka</h2><div class="card" id="t-teams-round"></div></div>
         <div><h2>Drużyny – klasyfikacja</h2><div class="card" id="t-teams-total"></div></div>
+        <div class="season wide" hidden><h2>Drużyny – klasyfikacja łączna</h2><div class="card" id="t-teams-season"></div></div>
       </div>
     </section>
     <section id="panel-duety" role="tabpanel" aria-labelledby="tab-duety" hidden>
       <div class="grid">
         <div><h2>Duety – kolejka</h2><div class="card" id="t-duets-round"></div></div>
         <div><h2>Duety – klasyfikacja</h2><div class="card" id="t-duets-total"></div></div>
+        <div class="season wide" hidden><h2>Duety – klasyfikacja łączna</h2><div class="card" id="t-duets-season"></div></div>
       </div>
     </section>
   </main>
@@ -237,6 +244,13 @@ function withLiveTotals(d) {
   out.teams = d.teams.map(fix);
   out.duets = d.duets.map(fix);
   return out;
+}
+
+// Etykieta poprzedniej rundy (np. "Jesień"), gdy payload ma prev_season; inaczej null = bez tabel łącznych.
+function prevLabel(d) {
+  var p = d && d.prev_season;
+  if (!p || typeof p !== "object") return null;
+  return typeof p.label === "string" && p.label ? p.label : "Poprzednia runda";
 }
 
 function fmtPoints(v) {
@@ -400,7 +414,12 @@ function fmtPoints(v) {
         h("span", { class: "v", text: t ? fmtPoints(t.round_net) : "\u2013" }),
         h("span", { class: "k", text: "Suma" }),
         h("span", { class: "v", text: t ? fmtPoints(t.total) : "\u2013" })
-      ]);
+      ].concat(prevLabel(data) ? [
+        h("span", { class: "k", text: prevLabel(data) }),
+        h("span", { class: "v", text: t ? fmtPoints(t.prev_total) : "\u2013" }),
+        h("span", { class: "k", text: "Łącznie" }),
+        h("span", { class: "v", text: t ? fmtPoints(t.season_total) : "\u2013" })
+      ] : []));
     });
   }
 
@@ -414,6 +433,11 @@ function fmtPoints(v) {
     return { label: "Suma", key: "total", sortable: true, cls: "c-num" + (main ? " main" : ""),
       cell: function (r) { return [fmtPoints(r.total)]; } };
   }
+  var colPrev = { key: "prev_total", sortable: true, cls: "c-num",
+    get label() { return prevLabel(data) || "Poprzednia"; },
+    cell: function (r) { return [fmtPoints(r.prev_total)]; } };
+  var colSeason = { label: "Łącznie", key: "season_total", sortable: true, cls: "c-num main c-season",
+    cell: function (r) { return [fmtPoints(r.season_total)]; } };
   var duetKey = function (d) { return "d:" + d.team1_slug + "|" + d.team2_slug; };
   var duetRows = function () { return data.duets || []; };
   var teamKey = function (t) { return "t:" + t.slug; };
@@ -431,7 +455,14 @@ function fmtPoints(v) {
       cols: [rankCol, colDuet, colRound(true), colTotal(false)] }),
     new Table({ host: "t-duets-total", defaultKey: "total", empty: "Brak duetów", expandable: true,
       rows: duetRows, rowKey: duetKey, detail: duetDetail,
-      cols: [rankCol, colDuet, colTotal(true), colRound(false)] })
+      cols: [rankCol, colDuet, colTotal(true), colRound(false)] }),
+    // tylko gdy payload ma prev_season (poprzednia runda + bieżąca z live)
+    new Table({ host: "t-teams-season", defaultKey: "season_total", empty: "Brak drużyn", season: true,
+      rows: teamRows, rowKey: teamKey,
+      cols: [rankCol, colTeam, colPrev, colTotal(false), colSeason] }),
+    new Table({ host: "t-duets-season", defaultKey: "season_total", empty: "Brak duetów", expandable: true,
+      season: true, rows: duetRows, rowKey: duetKey, detail: duetDetail,
+      cols: [rankCol, colDuet, colPrev, colTotal(false), colSeason] })
   ];
 
   /* ---------- nagłówek / świeżość ---------- */
@@ -469,7 +500,11 @@ function fmtPoints(v) {
     n.hidden = !text;
   }
 
-  function renderAll() { tables.forEach(function (t) { t.render(); }); }
+  function renderAll() {
+    var season = !!prevLabel(data);
+    Array.prototype.forEach.call(document.querySelectorAll(".season"), function (n) { n.hidden = !season; });
+    tables.forEach(function (t) { if (season || !t.cfg.season) t.render(); });
+  }
 
   function snapshot(d) {
     var m = {};
